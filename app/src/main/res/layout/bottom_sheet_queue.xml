@@ -36,83 +36,16 @@
 
     </LinearLayout>
 
-    <!-- Currently Playing Section -->
+    <!-- Queue Section -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingBottom="8dp"
-        android:text="@string/now_playing"
+        android:paddingTop="8dp"
+        android:text="@string/queue"
+        android:visibility="gone"
         android:textColor="?android:textColorSecondary"
-        android:textSize="12sp"
-        android:textStyle="bold" />
-
-    <!-- Current Song Card -->
-    <com.google.android.material.card.MaterialCardView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
-        app:cardCornerRadius="12dp"
-        app:cardElevation="4dp"
-        app:strokeColor="?attr/colorPrimary"
-        app:strokeWidth="2dp">
-
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:padding="12dp">
-
-            <ImageView
-                android:id="@+id/currentSongThumbnail"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:scaleType="centerCrop"
-                android:contentDescription="@string/song_thumbnail"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                tools:src="@drawable/ic_music_note" />
-
-            <TextView
-                android:id="@+id/currentSongTitle"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="?android:textColorPrimary"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@id/currentSongThumbnail"
-                app:layout_constraintTop_toTopOf="@id/currentSongThumbnail"
-                tools:text="Current Song" />
-
-            <TextView
-                android:id="@+id/currentSongArtist"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="?android:textColorSecondary"
-                android:textSize="12sp"
-                app:layout_constraintEnd_toEndOf="@id/currentSongTitle"
-                app:layout_constraintStart_toStartOf="@id/currentSongTitle"
-                app:layout_constraintTop_toBottomOf="@id/currentSongTitle"
-                tools:text="Artist" />
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
-
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- Up Next Section -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingBottom="8dp"
-        android:text="@string/up_next"
-        android:textColor="?android:textColorSecondary"
-        android:textSize="12sp"
+        android:textSize="14sp"
         android:textStyle="bold" />
 
     <!-- Queue RecyclerView -->

@@ -1,5 +1,8 @@
 package xyz.demo.mymusic.adapters;
 
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 import androidx.annotation.NonNull;
@@ -96,13 +99,47 @@ public class QueueSongAdapter extends ListAdapter<Song, QueueSongAdapter.ViewHol
                 .error(R.drawable.ic_music_note)
                 .into(binding.queueSongThumbnail);
             
-            // Highlight current song
-            boolean isCurrentSong = song.getId().equals(currentSongId);
+            // Highlight current song (compare by videoId)
+            boolean isCurrentSong = currentSongId != null && 
+                (song.getVideoId().equals(currentSongId) || song.getId().equals(currentSongId));
             MaterialCardView cardView = (MaterialCardView) itemView;
-            cardView.setStrokeColor(itemView.getContext().getColor(
-                isCurrentSong ? R.color.colorPrimary : android.R.color.transparent
-            ));
-            cardView.setStrokeWidth(isCurrentSong ? 4 : 0);
+            
+            // Resolve Material 3 dynamic colors from theme
+            TypedValue typedValue = new TypedValue();
+            itemView.getContext().getTheme().resolveAttribute(androidx.appcompat.R.attr.colorPrimary, typedValue, true);
+            int primaryColor = typedValue.data;
+            
+            itemView.getContext().getTheme().resolveAttribute(com.google.android.material.R.attr.colorSurface, typedValue, true);
+            int surfaceColor = typedValue.data;
+            
+            itemView.getContext().getTheme().resolveAttribute(com.google.android.material.R.attr.colorOnSurface, typedValue, true);
+            int onSurfaceColor = typedValue.data;
+            
+            itemView.getContext().getTheme().resolveAttribute(com.google.android.material.R.attr.colorOnSurfaceVariant, typedValue, true);
+            int onSurfaceVariant = typedValue.data;
+            
+            if (isCurrentSong) {
+                // Highlight with primary color border and subtle tinted background
+                cardView.setStrokeColor(primaryColor);
+                cardView.setStrokeWidth(4);
+                cardView.setCardElevation(6f);
+                
+                // Semi-transparent primary for background
+                int highlightBg = Color.argb(15, Color.red(primaryColor), Color.green(primaryColor), Color.blue(primaryColor));
+                cardView.setCardBackgroundColor(ColorStateList.valueOf(highlightBg));
+                
+                binding.queueSongTitle.setTextColor(primaryColor);
+                binding.queueSongArtist.setTextColor(onSurfaceVariant);
+            } else {
+                // Default Material 3 surface styling
+                cardView.setStrokeColor(Color.TRANSPARENT);
+                cardView.setStrokeWidth(0);
+                cardView.setCardElevation(2f);
+                cardView.setCardBackgroundColor(ColorStateList.valueOf(surfaceColor));
+                
+                binding.queueSongTitle.setTextColor(onSurfaceColor);
+                binding.queueSongArtist.setTextColor(onSurfaceVariant);
+            }
             
             // Click listener
             binding.getRoot().setOnClickListener(v -> {

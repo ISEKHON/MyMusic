@@ -7,6 +7,7 @@
     <!-- Primary Colors -->
     <color name="colorPrimary">#1DB954</color>
     <color name="colorPrimaryDark">#1AA34A</color>
+    <color name="colorPrimaryLight">#2D3E2E</color>
     <color name="colorAccent">#1DB954</color>
     
     <!-- Background Colors -->

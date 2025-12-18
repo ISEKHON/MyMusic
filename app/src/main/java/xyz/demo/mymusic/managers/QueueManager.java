@@ -34,7 +34,7 @@ public class QueueManager {
         List<Song> queue = playbackManager.getQueue();
         int queueSize = queue.size();
         
-        // Count how many songs are ahead of current
+        // Find current song position
         int currentIndex = -1;
         for (int i = 0; i < queue.size(); i++) {
             if (queue.get(i).getVideoId() != null && 
@@ -44,12 +44,14 @@ public class QueueManager {
             }
         }
         
-        int songsAhead = (currentIndex >= 0) ? (queueSize - currentIndex - 1) : queueSize;
+        // Calculate songs remaining from current position to end
+        int songsRemaining = (currentIndex >= 0) ? (queueSize - currentIndex - 1) : queueSize;
         
-        Log.d(TAG, "Queue check - Total: " + queueSize + ", Songs ahead: " + songsAhead);
+        Log.d(TAG, "Queue check - Total: " + queueSize + ", Current index: " + currentIndex + ", Songs remaining: " + songsRemaining);
         
-        // If queue is low and we haven't loaded for this song yet
-        if (songsAhead < MIN_QUEUE_SIZE && !currentSong.getVideoId().equals(lastLoadedVideoId)) {
+        // Load more songs when approaching the end of queue
+        // Don't reload for the same song unless queue is really low
+        if (songsRemaining < MIN_QUEUE_SIZE && !currentSong.getVideoId().equals(lastLoadedVideoId)) {
             loadSimilarSongs(currentSong);
         }
     }
