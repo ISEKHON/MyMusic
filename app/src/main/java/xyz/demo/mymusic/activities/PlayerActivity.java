@@ -23,6 +23,8 @@ import xyz.demo.mymusic.models.PlaybackState;
 import xyz.demo.mymusic.models.Song;
 import xyz.demo.mymusic.utils.FormatUtils;
 import xyz.demo.mymusic.viewmodels.PlayerViewModel;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Collections;
 import java.util.List;
 
@@ -265,7 +267,7 @@ public class PlayerActivity extends BaseActivity<ActivityPlayerBinding> {
         BottomSheetQueueBinding queueBinding = BottomSheetQueueBinding.inflate(getLayoutInflater());
         dialog.setContentView(queueBinding.getRoot());
         
-        // Setup RecyclerView
+        // Setup RecyclerView for "Up Next" songs
         QueueSongAdapter adapter = new QueueSongAdapter();
         queueBinding.queueRecyclerView.setLayoutManager(new LinearLayoutManager(this));
         queueBinding.queueRecyclerView.setAdapter(adapter);
@@ -275,29 +277,104 @@ public class PlayerActivity extends BaseActivity<ActivityPlayerBinding> {
             if (queue == null || queue.isEmpty()) {
                 queueBinding.queueRecyclerView.setVisibility(View.GONE);
                 queueBinding.emptyQueueView.setVisibility(View.VISIBLE);
+                queueBinding.currentSongThumbnail.setVisibility(View.GONE);
+                queueBinding.currentSongTitle.setVisibility(View.GONE);
+                queueBinding.currentSongArtist.setVisibility(View.GONE);
             } else {
-                queueBinding.queueRecyclerView.setVisibility(View.VISIBLE);
                 queueBinding.emptyQueueView.setVisibility(View.GONE);
                 
                 // Get current song
                 Song currentSong = viewModel.getCurrentSong();
-                if (currentSong != null) {
-                    adapter.setCurrentSongId(currentSong.getId());
-                }
                 
-                adapter.submitList(queue);
+                if (currentSong != null) {
+                    // Show current song in "Now Playing" section
+                    queueBinding.currentSongTitle.setText(currentSong.getTitle());
+                    queueBinding.currentSongArtist.setText(currentSong.getArtistName());
+                    
+                    Glide.with(this)
+                        .load(currentSong.getThumbnailUrl())
+                        .placeholder(R.drawable.ic_music_note)
+                        .error(R.drawable.ic_music_note)
+                        .into(queueBinding.currentSongThumbnail);
+                    
+                    queueBinding.currentSongThumbnail.setVisibility(View.VISIBLE);
+                    queueBinding.currentSongTitle.setVisibility(View.VISIBLE);
+                    queueBinding.currentSongArtist.setVisibility(View.VISIBLE);
+                    
+                    // Find current song index and show only songs after it in "Up Next"
+                    int currentIndex = -1;
+                    for (int i = 0; i < queue.size(); i++) {
+                        if (queue.get(i).getVideoId() != null && 
+                            queue.get(i).getVideoId().equals(currentSong.getVideoId())) {
+                            currentIndex = i;
+                            break;
+                        }
+                    }
+                    
+                    // Show only songs after current in "Up Next"
+                    if (currentIndex >= 0 && currentIndex < queue.size() - 1) {
+                        List<Song> upNextSongs = queue.subList(currentIndex + 1, queue.size());
+                        adapter.submitList(new ArrayList<>(upNextSongs));
+                        queueBinding.queueRecyclerView.setVisibility(View.VISIBLE);
+                    } else {
+                        // No songs after current
+                        queueBinding.queueRecyclerView.setVisibility(View.GONE);
+                    }
+                } else {
+                    // No current song, show all in queue
+                    adapter.submitList(queue);
+                    queueBinding.queueRecyclerView.setVisibility(View.VISIBLE);
+                }
             }
         });
         
-        // Item click - skip to song
+        // Item click - skip to song (adjust index since we're showing only "up next" songs)
         adapter.setOnItemClickListener((song, position) -> {
-            viewModel.skipToQueueItem(position);
+            // Find actual position in full queue
+            List<Song> fullQueue = viewModel.getQueue().getValue();
+            if (fullQueue != null) {
+                Song currentSong = viewModel.getCurrentSong();
+                int currentIndex = -1;
+                
+                if (currentSong != null) {
+                    for (int i = 0; i < fullQueue.size(); i++) {
+                        if (fullQueue.get(i).getVideoId() != null && 
+                            fullQueue.get(i).getVideoId().equals(currentSong.getVideoId())) {
+                            currentIndex = i;
+                            break;
+                        }
+                    }
+                }
+                
+                // Adjust position to account for current song
+                int actualPosition = currentIndex >= 0 ? currentIndex + 1 + position : position;
+                viewModel.skipToQueueItem(actualPosition);
+            }
             dialog.dismiss();
         });
         
         // Remove button
         adapter.setOnRemoveClickListener((song, position) -> {
-            viewModel.removeFromQueue(position);
+            // Find actual position in full queue
+            List<Song> fullQueue = viewModel.getQueue().getValue();
+            if (fullQueue != null) {
+                Song currentSong = viewModel.getCurrentSong();
+                int currentIndex = -1;
+                
+                if (currentSong != null) {
+                    for (int i = 0; i < fullQueue.size(); i++) {
+                        if (fullQueue.get(i).getVideoId() != null && 
+                            fullQueue.get(i).getVideoId().equals(currentSong.getVideoId())) {
+                            currentIndex = i;
+                            break;
+                        }
+                    }
+                }
+                
+                // Adjust position to account for current song
+                int actualPosition = currentIndex >= 0 ? currentIndex + 1 + position : position;
+                viewModel.removeFromQueue(actualPosition);
+            }
         });
         
         // Clear queue button

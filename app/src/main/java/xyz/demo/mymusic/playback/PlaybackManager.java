@@ -18,6 +18,7 @@ import okhttp3.OkHttpClient;
 import xyz.demo.mymusic.models.MediaQueue;
 import xyz.demo.mymusic.models.PlaybackState;
 import xyz.demo.mymusic.models.Song;
+import xyz.demo.mymusic.managers.QueueManager;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -33,6 +34,7 @@ public class PlaybackManager {
     private final MutableLiveData<List<Song>> queueLiveData;
     private final Handler updateHandler;
     private final Runnable updateRunnable;
+    private QueueManager queueManager;
     
     private PlaybackManager(Context context) {
         this.context = context.getApplicationContext();
@@ -52,6 +54,9 @@ public class PlaybackManager {
         initializePlayer();
         updatePlaybackState();
         startPeriodicUpdates();
+        
+        // Initialize QueueManager after PlaybackManager is ready
+        this.queueManager = new QueueManager(this);
     }
     
     public static synchronized PlaybackManager getInstance(Context context) {
@@ -125,6 +130,15 @@ public class PlaybackManager {
         player.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int playbackState) {
+                if (playbackState == Player.STATE_READY && queueManager != null) {
+                    // Song started playing, check if we need to load more
+                    queueManager.checkAndLoadMore(mediaQueue.getCurrentSong());
+                } else if (playbackState == Player.STATE_ENDED) {
+                    // Song ended, play next if available
+                    if (mediaQueue.hasNext()) {
+                        next();
+                    }
+                }
                 updatePlaybackState();
             }
             @Override
@@ -136,6 +150,12 @@ public class PlaybackManager {
     
     public void playSongs(List<Song> songs, int startIndex) {
         if (songs == null || songs.isEmpty()) return;
+        
+        // Reset queue manager for new queue
+        if (queueManager != null) {
+            queueManager.reset();
+        }
+        
         mediaQueue.setQueue(songs);
         if (startIndex > 0 && startIndex < songs.size()) {
             for (int i = 0; i < startIndex; i++) {
@@ -179,6 +199,11 @@ public class PlaybackManager {
         player.prepare();
         player.play();
         updatePlaybackState();
+        
+        // Check if we need to load similar songs
+        if (queueManager != null) {
+            queueManager.checkAndLoadMore(song);
+        }
     }
     
     public void play() {
