@@ -5,6 +5,7 @@ import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.NewPipeUtils
 import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.models.AlbumItem
+import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.YouTubeClient
 import com.metrolist.innertube.models.response.PlayerResponse
 import kotlinx.coroutines.CoroutineScope
@@ -48,8 +49,19 @@ class YouTubeBridge private constructor() {
                     val newReleases = mutableListOf<Album>()
                     
                     // Extract songs and albums from all sections
-                    homePage.sections.forEach { section ->
+                    homePage.sections.forEachIndexed { index, section ->
+                        Log.d(TAG, "Section $index: title='${section.title}', items=${section.items.size}")
+                        section.items.forEach { item ->
+                            Log.d(TAG, "  Item type: ${item.javaClass.simpleName}, title=${when(item) {
+                                is SongItem -> item.title
+                                is AlbumItem -> item.title
+                                else -> "unknown"
+                            }}")
+                        }
+                        
                         section.items.filterIsInstance<SongItem>().forEach { songItem ->
+                            val durationSeconds = songItem.duration ?: 0
+                            Log.d(TAG, "Song: ${songItem.title}, duration: $durationSeconds seconds")
                             quickPicks.add(Song(songItem.id).apply {
                                 videoId = songItem.id
                                 title = songItem.title
@@ -58,19 +70,35 @@ class YouTubeBridge private constructor() {
                                 albumName = songItem.album?.name
                                 albumId = songItem.album?.id
                                 thumbnailUrl = songItem.thumbnail
-                                duration = (songItem.duration ?: 0) * 1000L
+                                duration = durationSeconds * 1000L
                             })
                         }
                         
                         section.items.filterIsInstance<AlbumItem>().forEach { albumItem ->
-                            newReleases.add(Album(albumItem.browseId).apply {
-                                title = albumItem.title
-                                artistName = albumItem.artists?.firstOrNull()?.name ?: ""
-                                artistId = albumItem.artists?.firstOrNull()?.id
-                                thumbnailUrl = albumItem.thumbnail
-                                year = albumItem.year ?: 0
-                                setBrowseId(albumItem.browseId)
-                            })
+                            Log.d(TAG, "Processing AlbumItem: title=${albumItem.title}, id=${albumItem.id}, browseId=${albumItem.browseId}, playlistId=${albumItem.playlistId}")
+                            val album = Album(albumItem.id)
+                            album.title = albumItem.title
+                            album.artistName = albumItem.artists?.firstOrNull()?.name ?: ""
+                            album.artistId = albumItem.artists?.firstOrNull()?.id
+                            album.thumbnailUrl = albumItem.thumbnail
+                            album.year = albumItem.year ?: 0
+                            album.setBrowseId(albumItem.browseId) // Use explicit setter
+                            Log.d(TAG, "Created Album: id=${album.id}, browseId=${album.browseId}")
+                            newReleases.add(album)
+                        }
+                        
+                        // Also process PlaylistItem (playlists can be treated as albums)
+                        section.items.filterIsInstance<PlaylistItem>().forEach { playlistItem ->
+                            Log.d(TAG, "Processing PlaylistItem: title=${playlistItem.title}, id=${playlistItem.id}")
+                            val album = Album(playlistItem.id)
+                            album.title = playlistItem.title
+                            album.artistName = playlistItem.author?.name ?: "Various Artists"
+                            album.artistId = playlistItem.author?.id
+                            album.thumbnailUrl = playlistItem.thumbnail
+                            album.year = 0 // Playlists don't have year
+                            album.setBrowseId(playlistItem.id) // Use playlist ID as browseId
+                            Log.d(TAG, "Created Album from Playlist: id=${album.id}, browseId=${album.browseId}")
+                            newReleases.add(album)
                         }
                     }
                     
@@ -283,39 +311,90 @@ class YouTubeBridge private constructor() {
     fun getAlbum(browseId: String, callback: AlbumDetailsCallback) {
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                val result = YouTube.album(browseId)
-                result.onSuccess { albumPage ->
-                    val album = Album(albumPage.album.browseId).apply {
-                        title = albumPage.album.title
-                        artistName = albumPage.album.artists?.firstOrNull()?.name ?: ""
-                        artistId = albumPage.album.artists?.firstOrNull()?.id
-                        thumbnailUrl = albumPage.album.thumbnail
-                        year = albumPage.album.year ?: 0
-                        setBrowseId(albumPage.album.browseId)
-                    }
-                    
-                    val songs = albumPage.songs.map { songItem ->
-                        Song(songItem.id).apply {
-                            videoId = songItem.id
-                            title = songItem.title
-                            artistName = songItem.artists.firstOrNull()?.name ?: ""
-                            artistId = songItem.artists.firstOrNull()?.id
-                            albumName = albumPage.album.title
-                            albumId = albumPage.album.browseId
-                            thumbnailUrl = songItem.thumbnail
-                            duration = (songItem.duration ?: 0) * 1000L
+                // Determine if this is a playlist or an album based on ID format
+                // Playlist IDs typically start with "RDAMPL", "PL", "OL", "VL", "MPRE", etc.
+                // Album browseIds typically start with "MPREb_"
+                val isPlaylist = browseId.startsWith("RDAMPL") || 
+                                browseId.startsWith("PL") || 
+                                browseId.startsWith("OL") || 
+                                browseId.startsWith("VL") ||
+                                browseId.startsWith("MPRE")
+                
+                Log.d(TAG, "getAlbum: browseId=$browseId, isPlaylist=$isPlaylist")
+                
+                if (isPlaylist) {
+                    // Handle as playlist
+                    val result = YouTube.playlist(browseId)
+                    result.onSuccess { playlistPage ->
+                        val album = Album(browseId).apply {
+                            title = playlistPage.playlist.title
+                            artistName = playlistPage.playlist.author?.name ?: "Various Artists"
+                            artistId = playlistPage.playlist.author?.id
+                            thumbnailUrl = playlistPage.playlist.thumbnail
+                            year = 0  // Playlists don't have year
+                            setBrowseId(browseId)
+                        }
+                        
+                        val songs = playlistPage.songs.map { songItem ->
+                            Song(songItem.id).apply {
+                                videoId = songItem.id
+                                title = songItem.title
+                                artistName = songItem.artists?.firstOrNull()?.name ?: ""
+                                artistId = songItem.artists?.firstOrNull()?.id
+                                albumName = playlistPage.playlist.title
+                                albumId = browseId
+                                thumbnailUrl = songItem.thumbnail
+                                duration = (songItem.duration ?: 0) * 1000L
+                            }
+                        }
+                        
+                        withContext(Dispatchers.Main) {
+                            callback.onSuccess(album, songs)
+                        }
+                    }.onFailure { error ->
+                        Log.e(TAG, "Failed to load playlist: ${error.message}", error)
+                        withContext(Dispatchers.Main) {
+                            callback.onError(error.message ?: "Unknown error")
                         }
                     }
-                    
-                    withContext(Dispatchers.Main) {
-                        callback.onSuccess(album, songs)
-                    }
-                }.onFailure { error ->
-                    withContext(Dispatchers.Main) {
-                        callback.onError(error.message ?: "Unknown error")
+                } else {
+                    // Handle as album
+                    val result = YouTube.album(browseId)
+                    result.onSuccess { albumPage ->
+                        val album = Album(albumPage.album.browseId).apply {
+                            title = albumPage.album.title
+                            artistName = albumPage.album.artists?.firstOrNull()?.name ?: ""
+                            artistId = albumPage.album.artists?.firstOrNull()?.id
+                            thumbnailUrl = albumPage.album.thumbnail
+                            year = albumPage.album.year ?: 0
+                            setBrowseId(albumPage.album.browseId)
+                        }
+                        
+                        val songs = albumPage.songs.map { songItem ->
+                            Song(songItem.id).apply {
+                                videoId = songItem.id
+                                title = songItem.title
+                                artistName = songItem.artists.firstOrNull()?.name ?: ""
+                                artistId = songItem.artists.firstOrNull()?.id
+                                albumName = albumPage.album.title
+                                albumId = albumPage.album.browseId
+                                thumbnailUrl = songItem.thumbnail
+                                duration = (songItem.duration ?: 0) * 1000L
+                            }
+                        }
+                        
+                        withContext(Dispatchers.Main) {
+                            callback.onSuccess(album, songs)
+                        }
+                    }.onFailure { error ->
+                        Log.e(TAG, "Failed to load album: ${error.message}", error)
+                        withContext(Dispatchers.Main) {
+                            callback.onError(error.message ?: "Unknown error")
+                        }
                     }
                 }
             } catch (e: Exception) {
+                Log.e(TAG, "Exception in getAlbum: ${e.message}", e)
                 withContext(Dispatchers.Main) {
                     callback.onError(e.message ?: "Unknown error")
                 }

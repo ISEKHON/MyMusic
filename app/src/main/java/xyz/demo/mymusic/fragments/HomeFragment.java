@@ -1,15 +1,19 @@
 package xyz.demo.mymusic.fragments;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import xyz.demo.mymusic.R;
+import xyz.demo.mymusic.activities.AlbumDetailActivity;
 import xyz.demo.mymusic.adapters.AlbumAdapter;
 import xyz.demo.mymusic.adapters.SongAdapter;
 import xyz.demo.mymusic.base.BaseFragment;
@@ -202,7 +206,23 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
      * Open album details
      */
     private void openAlbum(Album album) {
-        // TODO: Navigate to album details
+        if (album == null) {
+            Toast.makeText(requireContext(), "Invalid album - album is null", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        Log.d("HomeFragment", "Album clicked: title=" + album.getTitle() + 
+            ", id=" + album.getId() + ", browseId=" + album.getBrowseId());
+        
+        if (album.getBrowseId() == null || album.getBrowseId().isEmpty()) {
+            Toast.makeText(requireContext(), "Invalid album - browseId is missing", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        Intent intent = new Intent(requireContext(), AlbumDetailActivity.class);
+        intent.putExtra(AlbumDetailActivity.EXTRA_BROWSE_ID, album.getBrowseId());
+        intent.putExtra(AlbumDetailActivity.EXTRA_ALBUM_TITLE, album.getTitle());
+        startActivity(intent);
     }
     
     /**

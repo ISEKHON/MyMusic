@@ -19,6 +19,7 @@ import xyz.demo.mymusic.models.MediaQueue;
 import xyz.demo.mymusic.models.PlaybackState;
 import xyz.demo.mymusic.models.Song;
 import xyz.demo.mymusic.managers.QueueManager;
+import xyz.demo.mymusic.repository.MusicRepository;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,12 +36,14 @@ public class PlaybackManager {
     private final Handler updateHandler;
     private final Runnable updateRunnable;
     private QueueManager queueManager;
+    private MusicRepository musicRepository;
     
     private PlaybackManager(Context context) {
         this.context = context.getApplicationContext();
         this.playbackStateLiveData = new MutableLiveData<>();
         this.queueLiveData = new MutableLiveData<>();
         this.mediaQueue = new MediaQueue();
+        this.musicRepository = new MusicRepository(context);
         this.updateHandler = new Handler(Looper.getMainLooper());
         this.updateRunnable = new Runnable() {
             @Override
@@ -180,6 +183,9 @@ public class PlaybackManager {
             queueLiveData.postValue(singleSongQueue);
         }
         
+        // Add to recently played
+        addToRecentlyPlayed(song);
+        
         // Validate videoId before creating MediaItem
         String videoId = song.getVideoId();
         if (videoId == null || videoId.isEmpty()) {
@@ -204,6 +210,24 @@ public class PlaybackManager {
         if (queueManager != null) {
             queueManager.checkAndLoadMore(song);
         }
+    }
+    
+    /**
+     * Add song to recently played
+     */
+    private void addToRecentlyPlayed(Song song) {
+        if (song == null) return;
+        
+        // Run in background thread
+        new Thread(() -> {
+            try {
+                musicRepository.insertSong(song);
+                musicRepository.incrementPlayCount(song.getId());
+                Log.d(TAG, "Added to recently played: " + song.getTitle());
+            } catch (Exception e) {
+                Log.e(TAG, "Error adding to recently played", e);
+            }
+        }).start();
     }
     
     public void play() {

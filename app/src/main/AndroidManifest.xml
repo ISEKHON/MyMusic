@@ -41,6 +41,14 @@
             android:screenOrientation="portrait"
             android:theme="@style/Theme.MyMusic" />
         
+        <!-- Album Detail Activity -->
+        <activity
+            android:name=".activities.AlbumDetailActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.MyMusic"
+            android:parentActivityName=".MainActivity" />
+        
         <!-- Music Playback Service -->
         <service
             android:name=".service.MusicService"

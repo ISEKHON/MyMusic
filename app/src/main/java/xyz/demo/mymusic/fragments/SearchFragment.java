@@ -1,16 +1,19 @@
 package xyz.demo.mymusic.fragments;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import xyz.demo.mymusic.R;
+import xyz.demo.mymusic.activities.AlbumDetailActivity;
 import xyz.demo.mymusic.adapters.AlbumAdapter;
 import xyz.demo.mymusic.adapters.ArtistAdapter;
 import xyz.demo.mymusic.adapters.SongAdapter;
@@ -223,7 +226,6 @@ public class SearchFragment extends BaseFragment<FragmentSearchBinding> {
      * Play a song
      */
     private void playSong(Song song) {
-        viewModel.addToRecentlyPlayed(song);
         playbackManager.playSong(song);
     }
     
@@ -231,7 +233,15 @@ public class SearchFragment extends BaseFragment<FragmentSearchBinding> {
      * Open album details
      */
     private void openAlbum(Album album) {
-        // TODO: Navigate to album details
+        if (album == null || album.getBrowseId() == null) {
+            Toast.makeText(requireContext(), "Invalid album", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        
+        Intent intent = new Intent(requireContext(), AlbumDetailActivity.class);
+        intent.putExtra(AlbumDetailActivity.EXTRA_BROWSE_ID, album.getBrowseId());
+        intent.putExtra(AlbumDetailActivity.EXTRA_ALBUM_TITLE, album.getTitle());
+        startActivity(intent);
     }
     
     /**

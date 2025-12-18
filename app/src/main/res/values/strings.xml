@@ -83,6 +83,9 @@
     <string name="navigate">Navigate</string>
     <string name="no_playlists">No Playlists</string>
     <string name="no_playlists_yet">No playlists yet</string>
+    <string name="no_songs">No Songs</string>
+    <string name="no_songs_in_album">No songs in this album</string>
+    <string name="song_count">%d songs</string>
     
     <!-- Playlist -->
     <string name="playlist_name">Playlist Name</string>

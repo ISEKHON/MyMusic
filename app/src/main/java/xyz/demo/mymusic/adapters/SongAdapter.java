@@ -131,7 +131,14 @@ public class SongAdapter extends RecyclerView.Adapter<SongAdapter.SongViewHolder
         public void bind(Song song) {
             titleTextView.setText(song.getTitle());
             artistTextView.setText(song.getArtistName());
-            durationTextView.setText(FormatUtils.formatDuration(song.getDuration()));
+            
+            // Hide duration if not available (common for quick picks from home page)
+            if (song.getDuration() > 0) {
+                durationTextView.setText(FormatUtils.formatDuration(song.getDuration()));
+                durationTextView.setVisibility(View.VISIBLE);
+            } else {
+                durationTextView.setVisibility(View.GONE);
+            }
             
             // Load thumbnail with Glide
             Glide.with(itemView.getContext())
