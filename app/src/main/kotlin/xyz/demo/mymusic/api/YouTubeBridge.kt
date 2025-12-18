@@ -323,6 +323,54 @@ class YouTubeBridge private constructor() {
         }
     }
     
+    /**
+     * Get similar/next songs for auto-queue
+     */
+    fun getSimilarSongs(videoId: String, callback: SimilarSongsCallback) {
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val watchEndpoint = com.metrolist.innertube.models.WatchEndpoint(
+                    videoId = videoId,
+                    playlistId = null,
+                    playlistSetVideoId = null,
+                    index = null,
+                    params = null,
+                    watchEndpointMusicSupportedConfigs = null
+                )
+                
+                val result = YouTube.next(watchEndpoint)
+                result.onSuccess { nextResult ->
+                    val songs = nextResult.items.mapNotNull { songItem ->
+                        if (songItem.id.isNullOrEmpty()) return@mapNotNull null
+                        
+                        Song(songItem.id).apply {
+                            this.videoId = songItem.id
+                            title = songItem.title ?: "Unknown Title"
+                            artistName = songItem.artists?.joinToString(", ") { it.name } ?: "Unknown Artist"
+                            artistId = songItem.artists?.firstOrNull()?.id
+                            albumName = songItem.album?.name
+                            albumId = songItem.album?.id
+                            thumbnailUrl = songItem.thumbnail
+                            duration = (songItem.duration ?: 0) * 1000L
+                        }
+                    }
+                    
+                    withContext(Dispatchers.Main) {
+                        callback.onSuccess(songs)
+                    }
+                }.onFailure { error ->
+                    withContext(Dispatchers.Main) {
+                        callback.onError(error.message ?: "Unknown error")
+                    }
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    callback.onError(e.message ?: "Unknown error")
+                }
+            }
+        }
+    }
+    
     // Callback interfaces
     interface HomePageCallback {
         fun onSuccess(quickPicks: @JvmSuppressWildcards List<Song>, newReleases: @JvmSuppressWildcards List<Album>)
@@ -346,6 +394,11 @@ class YouTubeBridge private constructor() {
     
     interface AlbumDetailsCallback {
         fun onSuccess(album: Album, songs: @JvmSuppressWildcards List<Song>)
+        fun onError(error: String)
+    }
+    
+    interface SimilarSongsCallback {
+        fun onSuccess(songs: @JvmSuppressWildcards List<Song>)
         fun onError(error: String)
     }
 }
