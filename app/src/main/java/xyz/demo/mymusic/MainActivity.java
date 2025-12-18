@@ -2,6 +2,7 @@ package xyz.demo.mymusic;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
@@ -106,6 +107,7 @@ public class MainActivity extends BaseActivity<ActivityMainBinding> {
      * Observe playback state changes
      */
     private void observePlaybackState() {
+        Log.d("MainActivity", "Setting up playback state observer");
         playbackManager.getPlaybackStateLiveData().observe(this, this::updateMiniPlayer);
     }
     
@@ -113,12 +115,16 @@ public class MainActivity extends BaseActivity<ActivityMainBinding> {
      * Update mini player UI
      */
     private void updateMiniPlayer(PlaybackState state) {
+        Log.d("MainActivity", "updateMiniPlayer called - state: " + state);
+        
         if (state == null || state.getCurrentSong() == null) {
+            Log.d("MainActivity", "State or song is null, hiding mini player");
             binding.miniPlayer.getRoot().setVisibility(View.GONE);
             return;
         }
         
         Song song = state.getCurrentSong();
+        Log.d("MainActivity", "Updating mini player for song: " + song.getTitle());
         
         // Show mini player
         binding.miniPlayer.getRoot().setVisibility(View.VISIBLE);
@@ -147,6 +153,8 @@ public class MainActivity extends BaseActivity<ActivityMainBinding> {
         
         // Enable marquee for title
         binding.miniPlayer.miniPlayerTitle.setSelected(true);
+        
+        Log.d("MainActivity", "Mini player updated successfully");
     }
     
     @Override

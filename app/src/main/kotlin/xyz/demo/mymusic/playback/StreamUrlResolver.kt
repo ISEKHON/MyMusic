@@ -23,21 +23,22 @@ object StreamUrlResolver {
         .proxy(YouTube.proxy)
         .build()
     
-    // Main client for initial attempt (same as Metrolist)
-    private val MAIN_CLIENT = YouTubeClient.ANDROID_VR_1_43_32
+    // Main client - MOBILE works best for non-logged-in users and validates successfully
+    private val MAIN_CLIENT = YouTubeClient.MOBILE
     
-    // Fallback clients in order of preference (same as Metrolist)
+    // Fallback clients - prioritize clients that work without login
     private val STREAM_FALLBACK_CLIENTS = listOf(
-        YouTubeClient.ANDROID_VR_1_61_48,
         YouTubeClient.WEB_REMIX,
+        YouTubeClient.WEB,
+        YouTubeClient.TVHTML5,
+        YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+        // Login-required clients as last resort
+        YouTubeClient.IOS,
+        YouTubeClient.ANDROID_VR_1_43_32,
+        YouTubeClient.ANDROID_VR_1_61_48,
         YouTubeClient.ANDROID_CREATOR,
         YouTubeClient.IPADOS,
         YouTubeClient.ANDROID_VR_NO_AUTH,
-        YouTubeClient.MOBILE,
-        YouTubeClient.TVHTML5,
-        YouTubeClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER,
-        YouTubeClient.IOS,
-        YouTubeClient.WEB,
         YouTubeClient.WEB_CREATOR
     )
     

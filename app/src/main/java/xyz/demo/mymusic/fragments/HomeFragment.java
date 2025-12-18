@@ -25,7 +25,7 @@ import java.util.List;
  */
 public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
     
-    private HomeViewModel viewModel;
+    private xyz.demo.mymusic.viewmodels.HomeViewModelKt viewModel;
     private PlaybackManager playbackManager;
     
     private SongAdapter quickPicksAdapter;
@@ -39,7 +39,8 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
     
     @Override
     protected void setupUI() {
-        viewModel = new ViewModelProvider(this).get(HomeViewModel.class);
+        // Use Kotlin ViewModel that calls YouTube.home() directly like Metrolist
+        viewModel = new ViewModelProvider(this).get(xyz.demo.mymusic.viewmodels.HomeViewModelKt.class);
         playbackManager = PlaybackManager.getInstance(requireContext());
         
         setupRecyclerViews();
@@ -56,11 +57,12 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
      * Setup all RecyclerViews
      */
     private void setupRecyclerViews() {
-        // Quick Picks (Horizontal)
+        // Quick Picks (Horizontal grid showing 5 songs at once)
         quickPicksAdapter = new SongAdapter();
-        binding.quickPicksRecyclerView.setLayoutManager(
-            new LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-        );
+        androidx.recyclerview.widget.GridLayoutManager quickPicksGridLayout = 
+            new androidx.recyclerview.widget.GridLayoutManager(requireContext(), 5, 
+                androidx.recyclerview.widget.GridLayoutManager.HORIZONTAL, false);
+        binding.quickPicksRecyclerView.setLayoutManager(quickPicksGridLayout);
         binding.quickPicksRecyclerView.setAdapter(quickPicksAdapter);
         quickPicksAdapter.setOnSongClickListener((song, position) -> playSong(song, position));
         
@@ -88,6 +90,10 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
     private void setupSwipeRefresh() {
         binding.swipeRefreshLayout.setOnRefreshListener(() -> {
             viewModel.refresh();
+            // Hide refresh indicator after a short delay since our ViewModel doesn't track refreshing state
+            binding.swipeRefreshLayout.postDelayed(() -> {
+                binding.swipeRefreshLayout.setRefreshing(false);
+            }, 1000);
         });
         
         binding.swipeRefreshLayout.setColorSchemeResources(
@@ -106,10 +112,6 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
         
         binding.newReleasesSeeAll.setOnClickListener(v -> {
             // TODO: Navigate to see all new releases
-        });
-        
-        binding.recentlyPlayedSeeAll.setOnClickListener(v -> {
-            // TODO: Navigate to see all recently played
         });
         
         binding.retryButton.setOnClickListener(v -> {
@@ -144,7 +146,7 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
         });
         
         // Recently Played
-        viewModel.getRecentlyPlayed().observe(getViewLifecycleOwner(), songs -> {
+        viewModel.recentlyPlayed.observe(getViewLifecycleOwner(), songs -> {
             if (songs != null && !songs.isEmpty()) {
                 recentlyPlayedAdapter.setSongs(songs);
                 binding.recentlyPlayedSection.setVisibility(View.VISIBLE);
@@ -157,11 +159,6 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
         // Loading state
         viewModel.getIsLoading().observe(getViewLifecycleOwner(), isLoading -> {
             binding.loadingIndicator.setVisibility(isLoading ? View.VISIBLE : View.GONE);
-        });
-        
-        // Refreshing state
-        viewModel.getIsRefreshing().observe(getViewLifecycleOwner(), isRefreshing -> {
-            binding.swipeRefreshLayout.setRefreshing(isRefreshing);
         });
         
         // Error message
@@ -198,7 +195,6 @@ public class HomeFragment extends BaseFragment<FragmentHomeBinding> {
      * Play a song
      */
     private void playSong(Song song, int position) {
-        viewModel.addToRecentlyPlayed(song);
         playbackManager.playSong(song);
     }
     

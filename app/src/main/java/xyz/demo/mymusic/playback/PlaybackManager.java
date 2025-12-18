@@ -1,6 +1,8 @@
 package xyz.demo.mymusic.playback;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -22,20 +24,34 @@ import java.util.List;
 public class PlaybackManager {
     
     private static final String TAG = "PlaybackManager";
+    private static final long UPDATE_INTERVAL_MS = 1000; // Update every second
     private static PlaybackManager instance;
     private final Context context;
     private ExoPlayer player;
     private MediaQueue mediaQueue;
     private final MutableLiveData<PlaybackState> playbackStateLiveData;
     private final MutableLiveData<List<Song>> queueLiveData;
+    private final Handler updateHandler;
+    private final Runnable updateRunnable;
     
     private PlaybackManager(Context context) {
         this.context = context.getApplicationContext();
         this.playbackStateLiveData = new MutableLiveData<>();
         this.queueLiveData = new MutableLiveData<>();
         this.mediaQueue = new MediaQueue();
+        this.updateHandler = new Handler(Looper.getMainLooper());
+        this.updateRunnable = new Runnable() {
+            @Override
+            public void run() {
+                if (player != null && player.isPlaying()) {
+                    updatePlaybackState();
+                }
+                updateHandler.postDelayed(this, UPDATE_INTERVAL_MS);
+            }
+        };
         initializePlayer();
         updatePlaybackState();
+        startPeriodicUpdates();
     }
     
     public static synchronized PlaybackManager getInstance(Context context) {
@@ -135,10 +151,26 @@ public class PlaybackManager {
         
         Log.d(TAG, "playSong called for videoId: " + song.getVideoId());
         
+        // Add song to queue if not already there
+        if (mediaQueue.getCurrentSong() == null || 
+            !song.getVideoId().equals(mediaQueue.getCurrentSong().getVideoId())) {
+            List<Song> singleSongQueue = new ArrayList<>();
+            singleSongQueue.add(song);
+            mediaQueue.setQueue(singleSongQueue);
+            queueLiveData.postValue(singleSongQueue);
+        }
+        
+        // Validate videoId before creating MediaItem
+        String videoId = song.getVideoId();
+        if (videoId == null || videoId.isEmpty()) {
+            Log.e(TAG, "Cannot play song: videoId is null or empty for song: " + song.getTitle());
+            return;
+        }
+        
         // Use custom URI scheme with videoId in path so ResolvingDataSource can extract it
         MediaItem mediaItem = new MediaItem.Builder()
-            .setMediaId(song.getVideoId())
-            .setUri("https://music.youtube.com/watch?v=" + song.getVideoId())
+            .setMediaId(videoId)
+            .setUri("https://music.youtube.com/watch?v=" + videoId)
             .build();
         
         Log.d(TAG, "MediaItem created - ID: " + mediaItem.mediaId + ", URI: " + mediaItem.localConfiguration.uri);
@@ -281,9 +313,26 @@ public class PlaybackManager {
         state.setShuffleEnabled(mediaQueue.isShuffleEnabled());
         state.setPlaybackSpeed(player.getPlaybackParameters().speed);
         playbackStateLiveData.postValue(state);
+        
+        // Log for debugging
+        if (mediaQueue.getCurrentSong() != null) {
+            Log.d(TAG, "PlaybackState updated - Song: " + mediaQueue.getCurrentSong().getTitle() + 
+                  ", Playing: " + player.isPlaying() + 
+                  ", Position: " + player.getCurrentPosition() + 
+                  ", Duration: " + player.getDuration());
+        }
+    }
+    
+    private void startPeriodicUpdates() {
+        updateHandler.post(updateRunnable);
+    }
+    
+    private void stopPeriodicUpdates() {
+        updateHandler.removeCallbacks(updateRunnable);
     }
     
     public void release() {
+        stopPeriodicUpdates();
         if (player != null) {
             player.release();
             player = null;

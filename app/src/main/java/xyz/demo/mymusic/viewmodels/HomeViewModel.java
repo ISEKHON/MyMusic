@@ -1,6 +1,7 @@
 package xyz.demo.mymusic.viewmodels;
 
 import android.app.Application;
+import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
@@ -17,6 +18,7 @@ import java.util.List;
  */
 public class HomeViewModel extends AndroidViewModel {
     
+    private static final String TAG = "HomeViewModel";
     private final MusicRepository musicRepository;
     private final YouTubeMusicApiManager apiManager;
     
@@ -24,8 +26,8 @@ public class HomeViewModel extends AndroidViewModel {
     private final MutableLiveData<String> errorMessage;
     private final MutableLiveData<Boolean> isRefreshing;
     
-    private LiveData<List<Song>> quickPicksLiveData;
-    private LiveData<List<Album>> newReleasesLiveData;
+    private final MutableLiveData<List<Song>> quickPicks;
+    private final MutableLiveData<List<Album>> newReleases;
     private LiveData<List<Song>> recentlyPlayedLiveData;
     private LiveData<List<Song>> likedSongsLiveData;
     
@@ -37,7 +39,14 @@ public class HomeViewModel extends AndroidViewModel {
         this.isLoading = new MutableLiveData<>(false);
         this.errorMessage = new MutableLiveData<>();
         this.isRefreshing = new MutableLiveData<>(false);
+        this.quickPicks = new MutableLiveData<>();
+        this.newReleases = new MutableLiveData<>();
         
+        // Load local data immediately
+        recentlyPlayedLiveData = musicRepository.getRecentlyPlayed(20);
+        likedSongsLiveData = musicRepository.getLikedSongs();
+        
+        // Load API data
         loadHomeData();
     }
     
@@ -45,43 +54,62 @@ public class HomeViewModel extends AndroidViewModel {
      * Load home page data from API
      */
     public void loadHomeData() {
+        Log.d(TAG, "Loading home data...");
         isLoading.setValue(true);
+        errorMessage.setValue(null);
         
         // Get home page data
         LiveData<YouTubeMusicApiManager.HomePageData> homePageLiveData = apiManager.getHomePage();
         
-        // Transform to individual LiveData
-        quickPicksLiveData = Transformations.map(homePageLiveData, data -> {
-            isLoading.setValue(false);
-            if (data != null) {
-                return data.quickPicks;
+        // Observe once to get the data
+        homePageLiveData.observeForever(new androidx.lifecycle.Observer<YouTubeMusicApiManager.HomePageData>() {
+            @Override
+            public void onChanged(YouTubeMusicApiManager.HomePageData data) {
+                homePageLiveData.removeObserver(this);
+                isLoading.setValue(false);
+                
+                if (data != null) {
+                    Log.d(TAG, "Home data loaded successfully - Quick Picks: " + 
+                        (data.quickPicks != null ? data.quickPicks.size() : 0) + 
+                        ", New Releases: " + (data.newReleases != null ? data.newReleases.size() : 0));
+                    quickPicks.setValue(data.quickPicks);
+                    newReleases.setValue(data.newReleases);
+                } else {
+                    Log.e(TAG, "Home data is null");
+                    errorMessage.setValue("Failed to load home data. Please try again.");
+                }
             }
-            return null;
         });
-        
-        newReleasesLiveData = Transformations.map(homePageLiveData, data -> {
-            if (data != null) {
-                return data.newReleases;
-            }
-            return null;
-        });
-        
-        // Load local data
-        recentlyPlayedLiveData = musicRepository.getRecentlyPlayed(20);
-        likedSongsLiveData = musicRepository.getLikedSongs();
     }
     
     /**
      * Refresh home data
      */
     public void refresh() {
+        Log.d(TAG, "Refreshing home data...");
         isRefreshing.setValue(true);
-        loadHomeData();
+        errorMessage.setValue(null);
         
-        // Simulate network delay
-        new android.os.Handler().postDelayed(() -> {
-            isRefreshing.setValue(false);
-        }, 1000);
+        // Get home page data
+        LiveData<YouTubeMusicApiManager.HomePageData> homePageLiveData = apiManager.getHomePage();
+        
+        // Observe once to get the data
+        homePageLiveData.observeForever(new androidx.lifecycle.Observer<YouTubeMusicApiManager.HomePageData>() {
+            @Override
+            public void onChanged(YouTubeMusicApiManager.HomePageData data) {
+                homePageLiveData.removeObserver(this);
+                isRefreshing.setValue(false);
+                
+                if (data != null) {
+                    Log.d(TAG, "Home data refreshed successfully");
+                    quickPicks.setValue(data.quickPicks);
+                    newReleases.setValue(data.newReleases);
+                } else {
+                    Log.e(TAG, "Refresh failed - data is null");
+                    errorMessage.setValue("Failed to refresh. Please try again.");
+                }
+            }
+        });
     }
     
     /**
@@ -107,11 +135,11 @@ public class HomeViewModel extends AndroidViewModel {
     // ========== Getters for LiveData ==========
     
     public LiveData<List<Song>> getQuickPicks() {
-        return quickPicksLiveData;
+        return quickPicks;
     }
     
     public LiveData<List<Album>> getNewReleases() {
-        return newReleasesLiveData;
+        return newReleases;
     }
     
     public LiveData<List<Song>> getRecentlyPlayed() {

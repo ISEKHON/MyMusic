@@ -32,7 +32,7 @@ import java.util.List;
 public class PlayerActivity extends BaseActivity<ActivityPlayerBinding> {
     
     private PlayerViewModel viewModel;
-    private Handler progressHandler;
+    private Handler progressHandler = new Handler(Looper.getMainLooper());
     private Runnable progressRunnable;
     private boolean isUserSeeking = false;
     
@@ -43,10 +43,8 @@ public class PlayerActivity extends BaseActivity<ActivityPlayerBinding> {
     
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        
         viewModel = new ViewModelProvider(this).get(PlayerViewModel.class);
-        progressHandler = new Handler(Looper.getMainLooper());
+        super.onCreate(savedInstanceState);
     }
     
     @Override

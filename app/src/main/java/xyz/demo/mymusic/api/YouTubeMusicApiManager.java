@@ -1,6 +1,7 @@
 package xyz.demo.mymusic.api;
 
 import android.content.Context;
+import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import xyz.demo.mymusic.models.Album;
@@ -15,6 +16,7 @@ import java.util.List;
  */
 public class YouTubeMusicApiManager {
     
+    private static final String TAG = "YouTubeMusicApiManager";
     private static YouTubeMusicApiManager instance;
     private final YouTubeBridge bridge;
     private final Context context;
@@ -107,20 +109,26 @@ public class YouTubeMusicApiManager {
      * Get home page content
      */
     public LiveData<HomePageData> getHomePage() {
+        Log.d(TAG, "getHomePage() called");
         MutableLiveData<HomePageData> liveData = new MutableLiveData<>();
         
         bridge.getHomePage(new YouTubeBridge.HomePageCallback() {
             @Override
             public void onSuccess(List<Song> quickPicks, List<Album> newReleases) {
+                Log.d(TAG, "Home page data received - Quick Picks: " + 
+                    (quickPicks != null ? quickPicks.size() : 0) + 
+                    ", New Releases: " + (newReleases != null ? newReleases.size() : 0));
                 HomePageData data = new HomePageData();
-                data.quickPicks = quickPicks;
-                data.newReleases = newReleases;
+                data.quickPicks = quickPicks != null ? quickPicks : new ArrayList<>();
+                data.newReleases = newReleases != null ? newReleases : new ArrayList<>();
                 liveData.postValue(data);
             }
             
             @Override
             public void onError(String error) {
-                liveData.postValue(new HomePageData());
+                Log.e(TAG, "Home page error: " + error);
+                HomePageData data = new HomePageData();
+                liveData.postValue(data);
             }
         });
         
